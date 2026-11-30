@@ -80,9 +80,15 @@
     "AppSettings": {
       "type": "object",
       "properties": {
+        "SelectorLaunchPosition": {
+          "type": "string",
+          "description": "Where to open the selector window. Default leaves its position unchanged, CenterScreen centers it in the work area of the monitor containing the pointer, and UnderMouse opens it under the pointer.",
+          "enum": ["Default", "CenterScreen", "UnderMouse"],
+          "default": "Default"
+        },
         "LaunchUnderMouse": {
           "type": "boolean",
-          "description": "If true, the browser will be launched under the mouse cursor."
+          "description": "Deprecated. If true, the browser will be launched under the mouse cursor."
         },
         "RuleMatching": {
           "type": "boolean",
