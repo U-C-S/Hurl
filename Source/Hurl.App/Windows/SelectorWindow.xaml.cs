@@ -3,6 +3,7 @@ using Hurl.App.Helpers;
 using Hurl.App.Services.Interfaces;
 using Hurl.App.ViewModels;
 using Hurl.Library;
+using Hurl.Library.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -123,22 +124,26 @@ public sealed partial class SelectorWindow : Window
         windowMessageMonitor.Dispose();
     }
 
-    private void PositionWindowUnderTheMouse()
+    private void ApplyConfiguredLaunchPosition()
     {
         try
         {
-            if (!ViewModel.AppSettings.LaunchUnderMouse)
+            var launchPosition = ViewModel.AppSettings.SelectorLaunchPosition;
+            if (launchPosition is not (SelectorLaunchPosition.CenterScreen or SelectorLaunchPosition.UnderMouse)
+                || !CursorPosition.TryGetPosition(out var cursor))
             {
                 return;
             }
 
-            var (width, height) = GetConfiguredWindowSize();
-            var scale = (Content as FrameworkElement)?.XamlRoot?.RasterizationScale ?? 1.0;
-            var position = CursorPosition.LimitCursorWithin(
-                (int)Math.Round(width * scale),
-                (int)Math.Round(height * scale));
-
-            this.MoveAndResize(position.X, position.Y, width, height);
+            var workArea = CursorPosition.GetMonitorWorkArea(cursor);
+            if (launchPosition == SelectorLaunchPosition.UnderMouse)
+            {
+                WindowPlacement.CenterOnPoint(AppWindow, cursor, workArea);
+            }
+            else if (workArea is { } bounds)
+            {
+                WindowPlacement.CenterInWorkArea(AppWindow, bounds);
+            }
         }
         catch (Exception ex)
         {
@@ -162,7 +167,7 @@ public sealed partial class SelectorWindow : Window
         RefreshTransientDefault();
         this.Show();
         this.Restore();
-        PositionWindowUnderTheMouse();
+        ApplyConfiguredLaunchPosition();
         Activate();
         this.SetForegroundWindow();
     }
