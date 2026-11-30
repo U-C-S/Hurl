@@ -1,11 +1,24 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using System.Text.Json.Serialization;
 
 namespace Hurl.Library.Models;
 
 public partial class AppSettings : ObservableObject
 {
-    [ObservableProperty]
-    public partial bool LaunchUnderMouse { get; set; } = false;
+    // DEPRECATED
+    [JsonInclude]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWriting)]
+    internal bool LaunchUnderMouse { get; set; }
+
+    private SelectorLaunchPosition? selectorLaunchPosition;
+
+    [JsonConverter(typeof(JsonStringEnumConverter<SelectorLaunchPosition>))]
+    public SelectorLaunchPosition SelectorLaunchPosition
+    {
+        get => selectorLaunchPosition
+            ?? (LaunchUnderMouse ? SelectorLaunchPosition.UnderMouse : SelectorLaunchPosition.Default);
+        set => SetProperty(ref selectorLaunchPosition, value);
+    }
 
     [ObservableProperty]
     public partial bool MinimizeOnFocusLoss { get; set; } = true;
@@ -20,6 +33,12 @@ public partial class AppSettings : ObservableObject
     public partial int[] WindowSize { get; set; } = [500, 260];
 }
 
+public enum SelectorLaunchPosition
+{
+    Default,
+    CenterScreen,
+    UnderMouse
+}
 
 public enum BackgroundMaterial
 {

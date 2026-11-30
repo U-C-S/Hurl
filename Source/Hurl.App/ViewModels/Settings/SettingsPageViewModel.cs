@@ -19,14 +19,26 @@ public partial class SettingsPageViewModel : ObservableObject
     }
 
 
-    public bool Option_LaunchUnderMouse
+    public int Option_SelectorLaunchPosition
     {
-        get => AppSettings.LaunchUnderMouse;
+        get => AppSettings.SelectorLaunchPosition switch
+        {
+            SelectorLaunchPosition.CenterScreen => 1,
+            SelectorLaunchPosition.UnderMouse => 2,
+            _ => 0
+        };
         set
         {
-            if (AppSettings.LaunchUnderMouse != value)
+            SelectorLaunchPosition? position = value switch
             {
-                AppSettings.LaunchUnderMouse = value;
+                0 => SelectorLaunchPosition.Default,
+                1 => SelectorLaunchPosition.CenterScreen,
+                2 => SelectorLaunchPosition.UnderMouse,
+                _ => null
+            };
+            if (position is { } selected && AppSettings.SelectorLaunchPosition != selected)
+            {
+                AppSettings.SelectorLaunchPosition = selected;
                 _settingsService.UpdateAppSettings(AppSettings);
                 OnPropertyChanged();
             }
