@@ -11,7 +11,7 @@ When Hurl is lauched for the first time, it automatically detects the installed 
 ```json
 {
   "AppSettings": {
-    "LaunchUnderMouse": false,
+    "SelectorLaunchPosition": "Default",
     "MinimizeOnFocusLoss": true,
     "BackgroundType": "mica",
     "RuleMatching": false,
@@ -51,7 +51,7 @@ The following snippet shows the default options:
 
 ```json
 "AppSettings": {
-    "LaunchUnderMouse": false,
+    "SelectorLaunchPosition": "Default",
     "MinimizeOnFocusLoss": true,
     "BackgroundType": "mica",
     "RuleMatching": false,
@@ -61,7 +61,7 @@ The following snippet shows the default options:
 
 ### Available options
 
-- `LaunchUnderMouse` default is **false**, can be used to launch the Hurl window under the mouse when enabled
+- `SelectorLaunchPosition` controls where the browser selector opens.
 - `MinimizeOnFocusLoss` default is **true**
 - `BackgroundType` supports **mica** (default) and **acrylic** for the selector window.
 - `RuleMatching` defaults to **false**. Enable it in **Hurl Settings > Rulesets** to automatically open links using [rule matching](./Features/RuleMatching.md).
