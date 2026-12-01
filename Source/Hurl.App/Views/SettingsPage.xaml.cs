@@ -11,9 +11,6 @@ namespace Hurl.App.Views;
 
 public sealed partial class SettingsPage : Page
 {
-    private const string DefaultAppsUri = "ms-settings:defaultapps";
-    private const string AppRegistrationName = "Hurl";
-
     public SettingsPage()
     {
         this.InitializeComponent();
@@ -22,22 +19,23 @@ public sealed partial class SettingsPage : Page
     }
     public SettingsPageViewModel ViewModel { get; }
 
+    private const string DefaultAppsUri = "ms-settings:defaultapps";
+
+    private const string AppRegistrationName = "Hurl";
+
     private async void DefaultAppButton_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
-        try
-        {
-            string? parameter = IsRegistered(Registry.CurrentUser) ? "registeredAppUser"
-                : IsRegistered(Registry.LocalMachine) ? "registeredAppMachine"
-                : null;
+        string? parameter = IsRegistered(Registry.CurrentUser) ? "registeredAppUser"
+            : IsRegistered(Registry.LocalMachine) ? "registeredAppMachine"
+            : null;
 
-            if (parameter is not null
-                && await global::Windows.System.Launcher.LaunchUriAsync(
-                    new Uri($"{DefaultAppsUri}?{parameter}={Uri.EscapeDataString(AppRegistrationName)}")))
-            {
-                return;
-            }
+        if (parameter is not null)
+        {
+            var uri = new Uri($"{DefaultAppsUri}?{parameter}={Uri.EscapeDataString(AppRegistrationName)}");
+            await global::Windows.System.Launcher.LaunchUriAsync(uri);
+            return;
         }
-        catch (Exception)
+        else
         {
             await global::Windows.System.Launcher.LaunchUriAsync(new Uri(DefaultAppsUri));
         }
