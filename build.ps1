@@ -8,7 +8,7 @@ Write-Output "Building Hurl...."
 dotnet restore
 
 Write-Output "Building Hurl app...."
-dotnet publish .\Source\Hurl.App\Hurl.App.csproj -c Release -r win-x64 -o .\_Publish
+dotnet publish .\Source\Hurl.App\Hurl.App.csproj -c Release -r win-x64 -o $OUTPUT_PATH
 
 Write-Output "Building Installer...."
 & $INNO_SETUP_COMPILER ./Utils/installer.iss
