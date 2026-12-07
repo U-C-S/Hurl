@@ -37,9 +37,10 @@ public partial class App : Microsoft.UI.Xaml.Application
         dispatcherQueue.ShutdownStarting += DispatcherQueue_ShutdownStarting;
         Services = ConfigureServices();
         Services.GetRequiredService<ISettingsService>().SettingsChanged += SettingsChanged;
+        Services.GetRequiredService<IQuickViewService>().WindowClosed += QuickView_WindowClosed;
         InitializeComponent();
         Current.UnhandledException += Dispatcher_UnhandledException;
-        DispatcherShutdownMode = Microsoft.UI.Xaml.DispatcherShutdownMode.OnLastWindowClose;
+        DispatcherShutdownMode = Microsoft.UI.Xaml.DispatcherShutdownMode.OnExplicitShutdown;
         AppInstance.GetCurrent().Activated += AppInstance_Activated;
     }
 
@@ -103,7 +104,7 @@ public partial class App : Microsoft.UI.Xaml.Application
         // Quick View
         if (quickViewService.TryOpenIfModifierKeyActivated(cliArgs.Url))
         {
-            ExitIfIdle(runInBackground, quickViewService);
+            ExitIfIdle();
             return;
         }
 
@@ -119,7 +120,7 @@ public partial class App : Microsoft.UI.Xaml.Application
                 }
 
                 UriLauncher.Default(cliArgs.Url, transientBrowser);
-                ExitIfIdle(runInBackground, quickViewService);
+                ExitIfIdle();
                 return;
             }
         }
@@ -139,7 +140,7 @@ public partial class App : Microsoft.UI.Xaml.Application
                 try
                 {
                     UriLauncher.ResolveAutomatically(cliArgs.Url, selectedBrowser, matchingRuleset.AlternateLaunchId);
-                    ExitIfIdle(runInBackground, quickViewService);
+                    ExitIfIdle();
                     return;
                 }
                 catch (Exception ex)
@@ -151,7 +152,7 @@ public partial class App : Microsoft.UI.Xaml.Application
 
         if (cliArgs.IsRunAsMin && !runInBackground)
         {
-            ExitIfIdle(runInBackground, quickViewService);
+            ExitIfIdle();
             return;
         }
 
@@ -178,6 +179,7 @@ public partial class App : Microsoft.UI.Xaml.Application
             if (!args.Handled)
             {
                 _selectorWindow = null;
+                (Current as App)?.ExitIfIdle();
             }
         };
     }
@@ -193,12 +195,10 @@ public partial class App : Microsoft.UI.Xaml.Application
         if (enabled)
         {
             trayService ??= new TrayService(ShowSelector, () => ShowSettings("settings"), ReloadApp, ExitApp);
-            DispatcherShutdownMode = Microsoft.UI.Xaml.DispatcherShutdownMode.OnExplicitShutdown;
             return;
         }
 
         DisposeTray();
-        DispatcherShutdownMode = Microsoft.UI.Xaml.DispatcherShutdownMode.OnLastWindowClose;
         if (_selectorWindow is { IsHiddenToTray: true })
         {
             _selectorWindow.Close();
@@ -217,12 +217,21 @@ public partial class App : Microsoft.UI.Xaml.Application
         SetBackgroundMode(runInBackground);
     }
 
-    private void ExitIfIdle(bool runInBackground, IQuickViewService quickViewService)
+    private void QuickView_WindowClosed(object? sender, EventArgs e) => ExitIfIdle();
+
+    private void ExitIfIdle()
     {
-        if (!runInBackground && _selectorWindow is null && _settingsWindow is null && !quickViewService.HasOpenWindows)
+        if (IsExiting || trayService is not null || _selectorWindow is not null || _settingsWindow is not null)
         {
-            ExitApp();
+            return;
         }
+
+        if (Services?.GetRequiredService<IQuickViewService>().HasOpenWindows == true)
+        {
+            return;
+        }
+
+        ExitApp();
     }
 
     private void DisposeTray()
@@ -254,6 +263,7 @@ public partial class App : Microsoft.UI.Xaml.Application
         if (Services is not null)
         {
             Services.GetRequiredService<ISettingsService>().SettingsChanged -= SettingsChanged;
+            Services.GetRequiredService<IQuickViewService>().WindowClosed -= QuickView_WindowClosed;
         }
 
         DisposeTray();
@@ -265,7 +275,11 @@ public partial class App : Microsoft.UI.Xaml.Application
         if (_settingsWindow is null)
         {
             _settingsWindow = new SettingsWindow();
-            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Closed += (_, _) =>
+            {
+                _settingsWindow = null;
+                (Current as App)?.ExitIfIdle();
+            };
         }
 
         _settingsWindow.NavigateToPage(page);

@@ -312,7 +312,7 @@ public sealed partial class SelectorWindow : Window
 
     private void SettingsChanged(object? sender, EventArgs e)
     {
-        if (isSavingWindowSize)
+        if (isSavingWindowSize || isClosing)
         {
             return;
         }
