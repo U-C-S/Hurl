@@ -28,12 +28,20 @@
                     </ComboBox>
                 </toolkit:SettingsCard>
 
-                <toolkit:SettingsCard Description="Minimize to tray when clicking outside the app window" Header="Minimize on Focus Loss">
+                <toolkit:SettingsCard Description="Dismiss the selector when clicking outside the app window" Header="Minimize on Focus Loss">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE8C5;" />
                     </toolkit:SettingsCard.HeaderIcon>
 
                     <ToggleSwitch IsOn="{x:Bind ViewModel.Option_MinimizeOnFocusLoss, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+
+                <toolkit:SettingsCard Description="Keep Hurl running in the system tray after use for faster startup" Header="Run in Background">
+                    <toolkit:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE7F4;" />
+                    </toolkit:SettingsCard.HeaderIcon>
+
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.Option_RunInBackground, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
 
                 <toolkit:SettingsCard Header="Background Type">

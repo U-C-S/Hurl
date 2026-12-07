@@ -94,6 +94,16 @@
           "type": "boolean",
           "description": "If true, Enables Rule Matching feature with the rules defined in the 'Rulesets' Property."
         },
+        "MinimizeOnFocusLoss": {
+          "type": "boolean",
+          "description": "If true, dismisses the selector window when clicking outside it.",
+          "default": true
+        },
+        "RunInBackground": {
+          "type": "boolean",
+          "description": "If true, keeps Hurl running in the system tray in the background for faster access. If false, Hurl exits completely after use.",
+          "default": true
+        },
         "BackgroundType": {
           "type": "string",
           "description": "The type of background to use for the browser window.",
