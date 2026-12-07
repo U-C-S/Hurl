@@ -324,7 +324,14 @@ public sealed partial class SelectorWindow : Window
     #region Keyboard Accelerators
     private void EscapeAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        MinimizeWindow();
+        if (BrowserDurationFlyout.IsOpen)
+        {
+            BrowserDurationFlyout.Hide();
+        }
+        else
+        {
+            MinimizeWindow();
+        }
         args.Handled = true;
     }
 
