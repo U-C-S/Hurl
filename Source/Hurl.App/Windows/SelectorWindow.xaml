@@ -38,66 +38,112 @@
                 x:Name="BrowserSelOptionsButton"
                 Margin="-8,0,0,0"
                 Padding="8,4,8,6"
-                AutomationProperties.Name="Browser selection options"
                 AutomationProperties.HelpText="{x:Bind ViewModel.DurationButtonDescription, Mode=OneWay}"
+                AutomationProperties.Name="{x:Bind ViewModel.DurationButtonText, Mode=OneWay}"
                 ToolTipService.ToolTip="{x:Bind ViewModel.DurationButtonDescription, Mode=OneWay}">
                 <DropDownButton.Content>
                     <TextBlock Text="{x:Bind ViewModel.DurationButtonText, Mode=OneWay}" />
                 </DropDownButton.Content>
                 <DropDownButton.Flyout>
-                    <MenuFlyout Opening="BrowserDurationFlyout_Opening" Placement="BottomEdgeAlignedLeft">
-                        <MenuFlyoutItem
-                            IsEnabled="False"
-                            Text="Use browser for"
-                            Visibility="{x:Bind ViewModel.CanSelectDuration, Mode=OneWay}" />
-                        <RadioMenuFlyoutItem
-                            Command="{x:Bind ViewModel.TransientDurationCommand}"
-                            CommandParameter="0"
-                            GroupName="BrowserDuration"
-                            Visibility="{x:Bind ViewModel.CanSelectDuration, Mode=OneWay}"
-                            IsChecked="{x:Bind ViewModel.IsTransientDurationSelected(0), Mode=OneWay}"
-                            Text="This link only" />
-                        <RadioMenuFlyoutItem
-                            Command="{x:Bind ViewModel.TransientDurationCommand}"
-                            CommandParameter="15"
-                            GroupName="BrowserDuration"
-                            Visibility="{x:Bind ViewModel.CanSelectDuration, Mode=OneWay}"
-                            IsChecked="{x:Bind ViewModel.IsTransientDurationSelected(15), Mode=OneWay}"
-                            Text="15 minutes" />
-                        <RadioMenuFlyoutItem
-                            Command="{x:Bind ViewModel.TransientDurationCommand}"
-                            CommandParameter="30"
-                            GroupName="BrowserDuration"
-                            Visibility="{x:Bind ViewModel.CanSelectDuration, Mode=OneWay}"
-                            IsChecked="{x:Bind ViewModel.IsTransientDurationSelected(30), Mode=OneWay}"
-                            Text="30 minutes" />
-                        <RadioMenuFlyoutItem
-                            Command="{x:Bind ViewModel.TransientDurationCommand}"
-                            CommandParameter="60"
-                            GroupName="BrowserDuration"
-                            Visibility="{x:Bind ViewModel.CanSelectDuration, Mode=OneWay}"
-                            IsChecked="{x:Bind ViewModel.IsTransientDurationSelected(60), Mode=OneWay}"
-                            Text="1 hour" />
-                        <RadioMenuFlyoutItem
-                            Command="{x:Bind ViewModel.TransientDurationCommand}"
-                            CommandParameter="120"
-                            GroupName="BrowserDuration"
-                            Visibility="{x:Bind ViewModel.CanSelectDuration, Mode=OneWay}"
-                            IsChecked="{x:Bind ViewModel.IsTransientDurationSelected(120), Mode=OneWay}"
-                            Text="2 hours" />
-                        <MenuFlyoutItem
-                            IsEnabled="False"
-                            Text="{x:Bind ViewModel.RemainingTimeText, Mode=OneWay}"
-                            Visibility="{x:Bind ViewModel.HasTransientDefault, Mode=OneWay}" />
-                        <MenuFlyoutItem
-                            Command="{x:Bind ViewModel.AddFifteenMinutesCommand}"
-                            Text="Add 15 minutes"
-                            Visibility="{x:Bind ViewModel.HasTransientDefault, Mode=OneWay}" />
-                        <MenuFlyoutItem
-                            Command="{x:Bind ViewModel.EndTransientDefaultCommand}"
-                            Text="End now"
-                            Visibility="{x:Bind ViewModel.HasTransientDefault, Mode=OneWay}" />
-                    </MenuFlyout>
+                    <Flyout
+                        x:Name="BrowserDurationFlyout"
+                        Opening="BrowserDurationFlyout_Opening"
+                        Placement="BottomEdgeAlignedLeft">
+                        <Flyout.FlyoutPresenterStyle>
+                            <Style BasedOn="{StaticResource DefaultFlyoutPresenterStyle}" TargetType="FlyoutPresenter">
+                                <Setter Property="Padding" Value="12,10" />
+                                <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+                            </Style>
+                        </Flyout.FlyoutPresenterStyle>
+                        <Grid Width="300">
+                            <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.CanSelectDuration, Mode=OneWay}">
+                                <StackPanel.Resources>
+                                    <Style BasedOn="{StaticResource DefaultToggleButtonStyle}" TargetType="RadioButton">
+                                        <Setter Property="GroupName" Value="BrowserDuration" />
+                                        <Setter Property="MinWidth" Value="0" />
+                                        <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                        <Setter Property="Padding" Value="4" />
+                                    </Style>
+                                </StackPanel.Resources>
+                                <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="Use my browser choice for" />
+                                <TextBlock
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="Pick a duration, then a browser. Hurl will use it for new links until the timer ends."
+                                    TextWrapping="Wrap" />
+                                <RadioButton
+                                    x:Name="ThisLinkOnlyOption"
+                                    Padding="10,4"
+                                    HorizontalContentAlignment="Left"
+                                    AutomationProperties.Name="This link only"
+                                    Click="DismissDurationFlyout_Click"
+                                    Command="{x:Bind ViewModel.TransientDurationCommand}"
+                                    CommandParameter="0"
+                                    IsChecked="{x:Bind ViewModel.IsTransientDurationSelected(0), Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon
+                                            FontSize="14"
+                                            Glyph="&#xE73E;"
+                                            Visibility="{x:Bind ThisLinkOnlyOption.IsChecked.Value, Mode=OneWay}" />
+                                        <TextBlock Text="This link only" />
+                                    </StackPanel>
+                                </RadioButton>
+                                <Grid ColumnSpacing="4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <RadioButton
+                                        AutomationProperties.Name="15 minutes"
+                                        Click="DismissDurationFlyout_Click"
+                                        Command="{x:Bind ViewModel.TransientDurationCommand}"
+                                        CommandParameter="15"
+                                        Content="15 min"
+                                        IsChecked="{x:Bind ViewModel.IsTransientDurationSelected(15), Mode=OneWay}" />
+                                    <RadioButton
+                                        Grid.Column="1"
+                                        AutomationProperties.Name="30 minutes"
+                                        Click="DismissDurationFlyout_Click"
+                                        Command="{x:Bind ViewModel.TransientDurationCommand}"
+                                        CommandParameter="30"
+                                        Content="30 min"
+                                        IsChecked="{x:Bind ViewModel.IsTransientDurationSelected(30), Mode=OneWay}" />
+                                    <RadioButton
+                                        Grid.Column="2"
+                                        Click="DismissDurationFlyout_Click"
+                                        Command="{x:Bind ViewModel.TransientDurationCommand}"
+                                        CommandParameter="60"
+                                        Content="1 hour"
+                                        IsChecked="{x:Bind ViewModel.IsTransientDurationSelected(60), Mode=OneWay}" />
+                                    <RadioButton
+                                        Grid.Column="3"
+                                        Click="DismissDurationFlyout_Click"
+                                        Command="{x:Bind ViewModel.TransientDurationCommand}"
+                                        CommandParameter="120"
+                                        Content="2 hours"
+                                        IsChecked="{x:Bind ViewModel.IsTransientDurationSelected(120), Mode=OneWay}" />
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.HasTransientDefault, Mode=OneWay}">
+                                <TextBlock
+                                    Style="{ThemeResource BodyStrongTextBlockStyle}"
+                                    Text="{x:Bind ViewModel.DurationButtonText, Mode=OneWay}"
+                                    TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Button
+                                        Click="DismissDurationFlyout_Click"
+                                        Command="{x:Bind ViewModel.AddFifteenMinutesCommand}"
+                                        Content="Add 15 minutes" />
+                                    <Button
+                                        Click="DismissDurationFlyout_Click"
+                                        Command="{x:Bind ViewModel.EndTransientDefaultCommand}"
+                                        Content="End now" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Flyout>
                 </DropDownButton.Flyout>
             </DropDownButton>
             <DropDownButton x:Name="SelectorMenuButton" Grid.Column="1">
@@ -145,11 +191,11 @@
                 <DataTemplate x:DataType="viewModels:BrowserItemViewModel">
                     <controls:BrowserBarButton
                         AlternateLaunchRequested="BrowserBarButton_AlternateLaunchRequested"
+                        AreAlternateLaunchesEnabled="{x:Bind AllowAlternateLaunches, Mode=OneWay}"
                         BrowserItem="{x:Bind}"
                         IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
-                        Opacity="{x:Bind Opacity, Mode=OneWay}"
-                        AreAlternateLaunchesEnabled="{x:Bind AllowAlternateLaunches, Mode=OneWay}"
-                        LaunchCommand="{Binding ViewModel.LaunchBrowserCommand, ElementName=SelectorRoot}" />
+                        LaunchCommand="{Binding ViewModel.LaunchBrowserCommand, ElementName=SelectorRoot}"
+                        Opacity="{x:Bind Opacity, Mode=OneWay}" />
                 </DataTemplate>
             </ItemsRepeater.ItemTemplate>
         </ItemsRepeater>

@@ -199,6 +199,8 @@ public sealed partial class SelectorWindow : Window
         RefreshTransientDefault();
     }
 
+    private void DismissDurationFlyout_Click(object sender, RoutedEventArgs e) => BrowserDurationFlyout.Hide();
+
     private void ApplyConfiguredBackground()
     {
         string? backgroundType = ViewModel.AppSettings.BackgroundType?.ToLowerInvariant();
