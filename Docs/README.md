@@ -5,6 +5,7 @@
 - [Browser Configuration](./Features/BrowserConfiguration.md)
 - [Rule Matching](./Features/RuleMatching.md)
 - [Quick View](./Features/QuickView.md)
+- [Transient Default Browser](./Features/TransientDefaultBrowser.md)
 
 When Hurl is lauched for the first time, it automatically detects the installed browsers and creates a _UserSettings.json_ file at `C:\Users\{USER}\AppData\Roaming\Hurl` filling it with browsers it detected. A typical UserSettings.json file looks like this:
 
