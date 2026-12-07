@@ -14,6 +14,7 @@ When Hurl is lauched for the first time, it automatically detects the installed 
   "AppSettings": {
     "SelectorLaunchPosition": "Default",
     "MinimizeOnFocusLoss": true,
+    "RunInBackground": true,
     "BackgroundType": "mica",
     "RuleMatching": false,
     "WindowSize": [500, 260]
@@ -54,6 +55,7 @@ The following snippet shows the default options:
 "AppSettings": {
     "SelectorLaunchPosition": "Default",
     "MinimizeOnFocusLoss": true,
+    "RunInBackground": true,
     "BackgroundType": "mica",
     "RuleMatching": false,
     "WindowSize": [460,230]
@@ -64,6 +66,7 @@ The following snippet shows the default options:
 
 - `SelectorLaunchPosition` controls where the browser selector opens.
 - `MinimizeOnFocusLoss` default is **true**
+- `RunInBackground` default is **true**, keeping Hurl in the system tray after use. Set to **false** to exit completely after each use.
 - `BackgroundType` supports **mica** (default) and **acrylic** for the selector window.
 - `RuleMatching` defaults to **false**. Enable it in **Hurl Settings > Rulesets** to automatically open links using [rule matching](./Features/RuleMatching.md).
 - `WindowSize` stores the selector's width and height, defaults to **[500, 260]**, and is saved when you finish resizing the window. The minimum size is also 500 by 260.
