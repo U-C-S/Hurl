@@ -16,6 +16,8 @@ public sealed class QuickViewService(
 {
     private readonly List<QuickViewWindow> quickViewWindows = [];
 
+    public bool HasOpenWindows => quickViewWindows.Count > 0;
+
     public bool IsQuickViewEnabled
     {
         get

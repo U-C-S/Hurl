@@ -31,7 +31,11 @@ public sealed partial class SelectorWindow : Window
     private readonly DispatcherQueueTimer transientDefaultTimer;
 
     private bool isHiddenToTray;
+    private bool isClosing;
     private bool isSavingWindowSize;
+
+    internal bool IsHiddenToTray => isHiddenToTray;
+    private bool RunInBackground => settingsService.LoadSettings().AppSettings.RunInBackground;
 
     #region Window Lifecycle
     public SelectorWindow()
@@ -73,8 +77,15 @@ public sealed partial class SelectorWindow : Window
 
         if (args.IsRunAsMin)
         {
-            Activate();
-            MinimizeWindow();
+            if (RunInBackground)
+            {
+                Activate();
+                MinimizeWindow();
+            }
+            else
+            {
+                DismissWindow();
+            }
             return;
         }
 
@@ -83,7 +94,7 @@ public sealed partial class SelectorWindow : Window
 
     private void Window_Deactivated(object sender, EventArgs e)
     {
-        if (isHiddenToTray)
+        if (isHiddenToTray || isClosing)
         {
             return;
         }
@@ -93,7 +104,7 @@ public sealed partial class SelectorWindow : Window
 #else
         if (ViewModel.AppSettings.MinimizeOnFocusLoss)
         {
-            MinimizeWindow();
+            DismissWindow();
         }
 #endif
     }
@@ -108,13 +119,14 @@ public sealed partial class SelectorWindow : Window
 
     private void SelectorWindow_Closed(object sender, WindowEventArgs args)
     {
-        if (!App.IsExiting)
+        if (!App.IsExiting && RunInBackground)
         {
             args.Handled = true;
             MinimizeWindow();
             return;
         }
 
+        isClosing = true;
         transientDefaultTimer.Stop();
         transientDefaultTimer.Tick -= TransientDefaultTimer_Tick;
         settingsService.SettingsChanged -= SettingsChanged;
@@ -153,6 +165,19 @@ public sealed partial class SelectorWindow : Window
     #endregion
 
     #region Window Lifecycle Helper methods
+    internal void DismissWindow()
+    {
+        if (RunInBackground)
+        {
+            MinimizeWindow();
+        }
+        else if (!isClosing)
+        {
+            isClosing = true;
+            Close();
+        }
+    }
+
     internal void MinimizeWindow()
     {
         isHiddenToTray = true;
@@ -271,7 +296,7 @@ public sealed partial class SelectorWindow : Window
         }
     }
 
-    private void ViewModel_BrowserLaunched(object? sender, EventArgs e) => MinimizeWindow();
+    private void ViewModel_BrowserLaunched(object? sender, EventArgs e) => DismissWindow();
 
     private void LinkCopyBtnClick(object sender, RoutedEventArgs e)
     {
@@ -300,7 +325,7 @@ public sealed partial class SelectorWindow : Window
 
     private void SettingsBtnClick(object sender, RoutedEventArgs e) => App.ShowSettings("settings");
 
-    private void CloseBtnClick(object sender, RoutedEventArgs e) => MinimizeWindow();
+    private void CloseBtnClick(object sender, RoutedEventArgs e) => DismissWindow();
 
     private void Button_Click_1(object sender, RoutedEventArgs e)
     {
@@ -316,7 +341,7 @@ public sealed partial class SelectorWindow : Window
     {
         if (quickViewService.TryOpen(ViewModel.Url))
         {
-            MinimizeWindow();
+            DismissWindow();
         }
     }
     #endregion
@@ -330,7 +355,7 @@ public sealed partial class SelectorWindow : Window
         }
         else
         {
-            MinimizeWindow();
+            DismissWindow();
         }
         args.Handled = true;
     }
