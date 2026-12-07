@@ -36,7 +36,7 @@ Sometimes you might want to open a link in a browser of your choice, instead of 
 - A Web Extension to open browser tabs in Hurl (experimental)
 
 <p align="center">
-  <img width="640" src="Docs/Images/HurlMainWindow010.png" />
+  <img width="640" alt="hurl-selector-ui" src="https://github.com/user-attachments/assets/ad16d33b-fdc6-4e39-8315-87ac6a04a2c3" />
 </p>
 
 ## Installation and usage
