@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>0.10.0</Version>
-    <FileVersion>0.10.0.100</FileVersion>
+    <Version>0.10.1</Version>
+    <FileVersion>0.10.1.100</FileVersion>
     <Copyright>Copyright (c) 2026 Chanakya</Copyright>
     <Product>Hurl</Product>
     <Company>Chanakya</Company>

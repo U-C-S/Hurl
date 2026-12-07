@@ -6,8 +6,8 @@ Release versions are set in these files:
 
 | File                                                                       | Values                                                             |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| [Source/Meta.Shared.props](../../Source/Meta.Shared.props)                 | `Version` and `FileVersion` for the app                            |
-| [Source/Hurl.Library/Constants.cs](../../Source/Hurl.Library/Constants.cs) | `VERSION`, the version displayed by Hurl                           |
+| [Hurl.App.csproj](../../Source/Hurl.App/Hurl.App.csproj)                 | `Version` and `FileVersion` for the app                            |
+| [Hurl.Library/Constants.cs](../../Source/Hurl.Library/Constants.cs) | `VERSION`, the version displayed by Hurl                           |
 | [Utils/installer.iss](../../Utils/installer.iss)                           | `MyAppVersion`, used for the installer and its version information |
 
 ## Version format
