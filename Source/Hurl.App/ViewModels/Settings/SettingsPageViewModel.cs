@@ -50,12 +50,21 @@ public partial class SettingsPageViewModel : ObservableObject
         get => AppSettings.MinimizeOnFocusLoss;
         set
         {
-            if (AppSettings.MinimizeOnFocusLoss != value)
+            if (SetProperty(AppSettings.MinimizeOnFocusLoss, value, AppSettings, static (s, v) => s.MinimizeOnFocusLoss = v))
             {
-                AppSettings.MinimizeOnFocusLoss = value;
                 _settingsService.UpdateAppSettings(AppSettings);
+            }
+        }
+    }
 
-                OnPropertyChanged();
+    public bool Option_RunInBackground
+    {
+        get => AppSettings.RunInBackground;
+        set
+        {
+            if (SetProperty(AppSettings.RunInBackground, value, AppSettings, static (s, v) => s.RunInBackground = v))
+            {
+                _settingsService.UpdateAppSettings(AppSettings);
             }
         }
     }

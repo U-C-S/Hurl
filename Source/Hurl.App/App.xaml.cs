@@ -26,6 +26,7 @@ public partial class App : Microsoft.UI.Xaml.Application
     private readonly DispatcherQueue dispatcherQueue;
     private AppActivationArguments? _pendingActivationArgs;
     private bool isLaunched;
+    private bool? lastRunInBackground;
     private TrayService? trayService;
 
     internal static bool IsExiting { get; private set; }
@@ -35,9 +36,11 @@ public partial class App : Microsoft.UI.Xaml.Application
         dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         dispatcherQueue.ShutdownStarting += DispatcherQueue_ShutdownStarting;
         Services = ConfigureServices();
+        Services.GetRequiredService<ISettingsService>().SettingsChanged += SettingsChanged;
+        Services.GetRequiredService<IQuickViewService>().WindowClosed += QuickView_WindowClosed;
         InitializeComponent();
         Current.UnhandledException += Dispatcher_UnhandledException;
-        DispatcherShutdownMode = Microsoft.UI.Xaml.DispatcherShutdownMode.OnLastWindowClose;
+        DispatcherShutdownMode = Microsoft.UI.Xaml.DispatcherShutdownMode.OnExplicitShutdown;
         AppInstance.GetCurrent().Activated += AppInstance_Activated;
     }
 
@@ -86,6 +89,10 @@ public partial class App : Microsoft.UI.Xaml.Application
     {
         var cliArgs = CliArgs.GatherInfo(activationArgs, isSecondInstance);
         IServiceProvider services = Services ?? throw new InvalidOperationException("Application services are not configured.");
+        var quickViewService = services.GetRequiredService<IQuickViewService>();
+        var settings = services.GetRequiredService<ISettingsService>().LoadSettings();
+        bool runInBackground = settings.AppSettings.RunInBackground;
+        lastRunInBackground ??= runInBackground;
 
         // Settings Window
         if (cliArgs.SettingsPage is string page)
@@ -95,8 +102,9 @@ public partial class App : Microsoft.UI.Xaml.Application
         }
 
         // Quick View
-        if (services.GetRequiredService<IQuickViewService>().TryOpenIfModifierKeyActivated(cliArgs.Url))
+        if (quickViewService.TryOpenIfModifierKeyActivated(cliArgs.Url))
         {
+            ExitIfIdle();
             return;
         }
 
@@ -106,8 +114,13 @@ public partial class App : Microsoft.UI.Xaml.Application
             if (!string.IsNullOrWhiteSpace(cliArgs.Url)
                 && services.GetRequiredService<ITransientDefaultBrowserService>().GetActiveBrowser() is { } transientBrowser)
             {
-                trayService ??= new TrayService(ShowSelector, () => ShowSettings("settings"), ReloadApp, ExitApp);
+                if (runInBackground)
+                {
+                    SetBackgroundMode(true);
+                }
+
                 UriLauncher.Default(cliArgs.Url, transientBrowser);
+                ExitIfIdle();
                 return;
             }
         }
@@ -117,7 +130,6 @@ public partial class App : Microsoft.UI.Xaml.Application
         }
 
         // Rule Check
-        var settings = services.GetRequiredService<ISettingsService>().LoadSettings();
         if (cliArgs.Url is not null
             && settings.AppSettings.RuleMatching
             && RuleMatch.CheckRulesets(cliArgs.Url, settings.Rulesets) is Ruleset matchingRuleset)
@@ -128,6 +140,7 @@ public partial class App : Microsoft.UI.Xaml.Application
                 try
                 {
                     UriLauncher.ResolveAutomatically(cliArgs.Url, selectedBrowser, matchingRuleset.AlternateLaunchId);
+                    ExitIfIdle();
                     return;
                 }
                 catch (Exception ex)
@@ -137,16 +150,94 @@ public partial class App : Microsoft.UI.Xaml.Application
             }
         }
 
+        if (cliArgs.IsRunAsMin && !runInBackground)
+        {
+            ExitIfIdle();
+            return;
+        }
+
         // Finally Selector
-        _selectorWindow ??= new SelectorWindow();
-        trayService ??= new TrayService(ShowSelector, () => ShowSettings("settings"), ReloadApp, ExitApp);
-        _selectorWindow.Init(cliArgs);
+        EnsureSelectorWindow();
+        if (runInBackground)
+        {
+            SetBackgroundMode(true);
+        }
+
+        _selectorWindow!.Init(cliArgs);
+    }
+
+    private static void EnsureSelectorWindow()
+    {
+        if (_selectorWindow is not null)
+        {
+            return;
+        }
+
+        _selectorWindow = new SelectorWindow();
+        _selectorWindow.Closed += (_, args) =>
+        {
+            if (!args.Handled)
+            {
+                _selectorWindow = null;
+                (Current as App)?.ExitIfIdle();
+            }
+        };
     }
 
     private static void ShowSelector()
     {
-        _selectorWindow ??= new SelectorWindow();
-        _selectorWindow.ShowWindow();
+        EnsureSelectorWindow();
+        _selectorWindow!.ShowWindow();
+    }
+
+    private void SetBackgroundMode(bool enabled)
+    {
+        if (enabled)
+        {
+            trayService ??= new TrayService(ShowSelector, () => ShowSettings("settings"), ReloadApp, ExitApp);
+            return;
+        }
+
+        DisposeTray();
+        if (_selectorWindow is { IsHiddenToTray: true })
+        {
+            _selectorWindow.Close();
+        }
+    }
+
+    private void SettingsChanged(object? sender, EventArgs e)
+    {
+        bool runInBackground = Services!.GetRequiredService<ISettingsService>().LoadSettings().AppSettings.RunInBackground;
+        if (lastRunInBackground == runInBackground)
+        {
+            return;
+        }
+
+        lastRunInBackground = runInBackground;
+        SetBackgroundMode(runInBackground);
+    }
+
+    private void QuickView_WindowClosed(object? sender, EventArgs e) => ExitIfIdle();
+
+    private void ExitIfIdle()
+    {
+        if (IsExiting || trayService is not null || _selectorWindow is not null || _settingsWindow is not null)
+        {
+            return;
+        }
+
+        if (Services?.GetRequiredService<IQuickViewService>().HasOpenWindows == true)
+        {
+            return;
+        }
+
+        ExitApp();
+    }
+
+    private void DisposeTray()
+    {
+        trayService?.Dispose();
+        trayService = null;
     }
 
     private void ReloadApp()
@@ -162,30 +253,40 @@ public partial class App : Microsoft.UI.Xaml.Application
     private void ExitApp()
     {
         IsExiting = true;
-        trayService?.Dispose();
+        DisposeTray();
         Exit();
     }
 
     private void DispatcherQueue_ShutdownStarting(DispatcherQueue sender, DispatcherQueueShutdownStartingEventArgs args)
     {
         IsExiting = true;
-        trayService?.Dispose();
+        if (Services is not null)
+        {
+            Services.GetRequiredService<ISettingsService>().SettingsChanged -= SettingsChanged;
+            Services.GetRequiredService<IQuickViewService>().WindowClosed -= QuickView_WindowClosed;
+        }
+
+        DisposeTray();
         dispatcherQueue.ShutdownStarting -= DispatcherQueue_ShutdownStarting;
     }
 
     public static void ShowSettings(string page = "browsers")
     {
-        _selectorWindow?.MinimizeWindow();
         if (_settingsWindow is null)
         {
             _settingsWindow = new SettingsWindow();
-            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Closed += (_, _) =>
+            {
+                _settingsWindow = null;
+                (Current as App)?.ExitIfIdle();
+            };
         }
 
         _settingsWindow.NavigateToPage(page);
         _settingsWindow.Restore();
         _settingsWindow.Activate();
         _settingsWindow.SetForegroundWindow();
+        _selectorWindow?.DismissWindow();
     }
 
     private void Dispatcher_UnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)

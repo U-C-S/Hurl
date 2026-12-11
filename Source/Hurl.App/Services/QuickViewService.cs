@@ -16,6 +16,10 @@ public sealed class QuickViewService(
 {
     private readonly List<QuickViewWindow> quickViewWindows = [];
 
+    public bool HasOpenWindows => quickViewWindows.Count > 0;
+
+    public event EventHandler? WindowClosed;
+
     public bool IsQuickViewEnabled
     {
         get
@@ -79,6 +83,7 @@ public sealed class QuickViewService(
         {
             quickViewWindow.Closed -= QuickViewWindow_Closed;
             quickViewWindows.Remove(quickViewWindow);
+            WindowClosed?.Invoke(this, EventArgs.Empty);
         }
     }
 
