@@ -32,7 +32,7 @@ public class SettingsService : ISettingsService
 
         bool firstRun = !store.Exists;
         settings = firstRun
-            ? new Settings { Browsers = new(GetBrowsers.FromRegistry()) }
+            ? new Settings { Browsers = new(GetBrowsers.Discover()) }
             : store.Read()
                 ?? new Settings();
 
