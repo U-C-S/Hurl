@@ -1,4 +1,5 @@
 using Hurl.App.Services.Interfaces;
+using Hurl.Library;
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -30,10 +31,10 @@ internal class BrowsersPageViewModel
 
     public async Task RefreshBrowserListAsync(BrowserRefreshMode mode)
     {
-        foreach (var browser in Library.GetBrowsers.FromRegistry())
+        foreach (var browser in GetBrowsers.Discover())
         {
             if (mode == BrowserRefreshMode.AddAllDetectedAsNew
-                || !Browsers.Any(existing => existing.Model.ExePath == browser.ExePath))
+                || !Browsers.Any(existing => GetBrowsers.SameExePath(existing.Model.ExePath, browser.ExePath)))
             {
                 Browsers.Add(new BrowserItemViewModel(browser));
             }

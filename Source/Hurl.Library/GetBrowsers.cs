@@ -5,6 +5,40 @@ namespace Hurl.Library;
 
 public static class GetBrowsers
 {
+    private static readonly (string Name, string RelativePath)[] LocalBrowsers =
+    [
+        ("Cromite", @"Microsoft\WinGet\Packages\uazo.cromite_Microsoft.Winget.Source_8wekyb3d8bbwe\chrome-win\chrome.exe"),
+        ("Helium", @"imput\Helium\Application\chrome.exe")
+    ];
+
+    public static List<Browser> Discover()
+    {
+        var browsers = FromRegistry();
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrWhiteSpace(localAppData))
+        {
+            return browsers;
+        }
+
+        foreach (var (name, relativePath) in LocalBrowsers)
+        {
+            var path = Path.Combine(localAppData, relativePath);
+            if (File.Exists(path) && !browsers.Any(browser => SameExePath(browser.ExePath, path)))
+            {
+                browsers.Add(new Browser(name, path));
+            }
+        }
+
+        return browsers;
+    }
+
+    public static bool SameExePath(string? left, string? right)
+    {
+        static string? Normalize(string? path) => path?.Trim().Trim('"').Trim();
+
+        return string.Equals(Normalize(left), Normalize(right), StringComparison.OrdinalIgnoreCase);
+    }
+
     public static List<Browser> FromRegistry()
     {
         List<Browser> browsers = [];
