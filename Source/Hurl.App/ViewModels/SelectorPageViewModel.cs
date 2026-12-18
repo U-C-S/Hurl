@@ -4,6 +4,7 @@ using Hurl.App.Helpers;
 using Hurl.App.Services.Interfaces;
 using Hurl.Library.Models;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
@@ -30,6 +31,57 @@ public partial class SelectorPageViewModel : ObservableObject
         Settings settings = _settingsService.LoadSettings();
         AppSettings = settings.AppSettings ?? new AppSettings();
         LoadBrowsers(settings);
+    }
+
+    private readonly Queue<string> pendingFiles = new();
+
+    public bool IsFileBatch => pendingFiles.Count > 1;
+    public bool CanEditTarget => !IsFileBatch;
+    public string FileCountText => $"{pendingFiles.Count} files";
+    public string FileList => string.Join(Environment.NewLine, pendingFiles.Select(file => file.Trim('"')));
+
+    public void SetTargets(string url, IReadOnlyList<string> files)
+    {
+        if (files.Count == 0)
+        {
+            ClearFiles();
+            Url = url;
+            return;
+        }
+
+        // Respect edits to a single file before extending the selection.
+        if (pendingFiles.Count == 1 && Url != pendingFiles.Peek())
+        {
+            pendingFiles.Clear();
+            if (CliArgs.IsLocalFile(Url.Trim('"')))
+            {
+                pendingFiles.Enqueue(Url);
+            }
+        }
+
+        foreach (string file in files)
+        {
+            pendingFiles.Enqueue(file);
+        }
+        RefreshFiles();
+    }
+
+    public void ClearFiles()
+    {
+        if (pendingFiles.Count > 0)
+        {
+            pendingFiles.Clear();
+            RefreshFiles();
+        }
+    }
+
+    private void RefreshFiles()
+    {
+        Url = pendingFiles.Count == 1 ? pendingFiles.Peek() : string.Empty;
+        OnPropertyChanged(nameof(IsFileBatch));
+        OnPropertyChanged(nameof(CanEditTarget));
+        OnPropertyChanged(nameof(FileCountText));
+        OnPropertyChanged(nameof(FileList));
     }
 
     [ObservableProperty]
@@ -221,28 +273,52 @@ public partial class SelectorPageViewModel : ObservableObject
         try
         {
             TransientBrowser? activeBrowser = transientDefaultBrowserService.GetActiveBrowser();
-            if (activeBrowser is not null)
+            if (activeBrowser is not null && (browser.Id != activeBrowser.BrowserId
+                || (alternateLaunchId is not null && alternateLaunchId != activeBrowser.AltLaunchId)))
             {
-                if (browser.Id != activeBrowser.BrowserId
-                    || (alternateLaunchId is not null && alternateLaunchId != activeBrowser.AltLaunchId))
-                {
-                    return;
-                }
+                return;
+            }
 
-                // The enabled tile always uses the saved profile and arguments.
-                UriLauncher.Default(Url, activeBrowser);
+            void Launch(string target)
+            {
+                if (activeBrowser is not null)
+                {
+                    UriLauncher.Default(target, activeBrowser);
+                }
+                else
+                {
+                    UriLauncher.ResolveAutomatically(target, browser, alternateLaunchId);
+                }
+            }
+
+            if (IsFileBatch)
+            {
+                try
+                {
+                    while (pendingFiles.TryPeek(out string? file))
+                    {
+                        Launch(file);
+                        pendingFiles.Dequeue();
+                    }
+                }
+                finally
+                {
+                    RefreshFiles();
+                }
             }
             else
             {
-                UriLauncher.ResolveAutomatically(Url, browser, alternateLaunchId);
-                if (TransientBrowserDuration > 0)
-                {
-                    transientDefaultBrowserService.Start(
-                        browser,
-                        TimeSpan.FromMinutes(TransientBrowserDuration),
-                        alternateLaunchId);
-                    TransientBrowserDuration = 0;
-                }
+                Launch(Url);
+                ClearFiles();
+            }
+
+            if (activeBrowser is null && TransientBrowserDuration > 0)
+            {
+                transientDefaultBrowserService.Start(
+                    browser,
+                    TimeSpan.FromMinutes(TransientBrowserDuration),
+                    alternateLaunchId);
+                TransientBrowserDuration = 0;
             }
 
             BrowserLaunched?.Invoke(this, EventArgs.Empty);
