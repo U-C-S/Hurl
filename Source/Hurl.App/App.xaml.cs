@@ -9,6 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
 using Microsoft.Windows.AppLifecycle;
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -24,7 +26,7 @@ public partial class App : Microsoft.UI.Xaml.Application
     private static SelectorWindow? _selectorWindow;
     private static SettingsWindow? _settingsWindow;
     private readonly DispatcherQueue dispatcherQueue;
-    private AppActivationArguments? _pendingActivationArgs;
+    private readonly ConcurrentQueue<AppActivationArguments> pendingActivations = new();
     private bool isLaunched;
     private bool? lastRunInBackground;
     private TrayService? trayService;
@@ -34,6 +36,7 @@ public partial class App : Microsoft.UI.Xaml.Application
     public App()
     {
         dispatcherQueue = DispatcherQueue.GetForCurrentThread();
+        AppInstance.GetCurrent().Activated += AppInstance_Activated;
         dispatcherQueue.ShutdownStarting += DispatcherQueue_ShutdownStarting;
         Services = ConfigureServices();
         Services.GetRequiredService<ISettingsService>().SettingsChanged += SettingsChanged;
@@ -41,7 +44,6 @@ public partial class App : Microsoft.UI.Xaml.Application
         InitializeComponent();
         Current.UnhandledException += Dispatcher_UnhandledException;
         DispatcherShutdownMode = Microsoft.UI.Xaml.DispatcherShutdownMode.OnExplicitShutdown;
-        AppInstance.GetCurrent().Activated += AppInstance_Activated;
     }
 
     private static ServiceProvider ConfigureServices()
@@ -69,20 +71,30 @@ public partial class App : Microsoft.UI.Xaml.Application
 
     protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
+        HandleActivation(AppInstance.GetCurrent().GetActivatedEventArgs(), false);
         isLaunched = true;
-        HandleActivation(_pendingActivationArgs ?? AppInstance.GetCurrent().GetActivatedEventArgs(), false);
-        _pendingActivationArgs = null;
+        DrainActivations();
     }
 
     private void AppInstance_Activated(object? sender, AppActivationArguments args)
     {
+        pendingActivations.Enqueue(args);
+        _ = dispatcherQueue.TryEnqueue(DrainActivations);
+    }
+
+    private void DrainActivations()
+    {
         if (!isLaunched)
         {
-            _pendingActivationArgs = args;
             return;
         }
 
-        _ = dispatcherQueue.TryEnqueue(() => HandleActivation(args, true));
+        while (pendingActivations.TryDequeue(out var args))
+        {
+            HandleActivation(args, true);
+        }
+
+        ExitIfIdle();
     }
 
     private void HandleActivation(AppActivationArguments activationArgs, bool isSecondInstance)
@@ -101,58 +113,29 @@ public partial class App : Microsoft.UI.Xaml.Application
             return;
         }
 
-        // Quick View
-        if (quickViewService.TryOpenIfModifierKeyActivated(cliArgs.Url))
+        List<string> unresolved = [];
+        if (cliArgs.Files.Count > 0)
         {
-            ExitIfIdle();
-            return;
-        }
-
-        // Transient Default Browser
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(cliArgs.Url)
-                && services.GetRequiredService<ITransientDefaultBrowserService>().GetActiveBrowser() is { } transientBrowser)
+            foreach (string file in cliArgs.Files)
             {
-                if (runInBackground)
+                if (!TryResolve(file, services, quickViewService, settings))
                 {
-                    SetBackgroundMode(true);
+                    unresolved.Add(file);
                 }
+            }
 
-                UriLauncher.Default(cliArgs.Url, transientBrowser);
-                ExitIfIdle();
+            if (unresolved.Count == 0)
+            {
                 return;
             }
         }
-        catch (Exception ex)
+        else if (TryResolve(cliArgs.Url, services, quickViewService, settings))
         {
-            Debug.WriteLine(ex);
-        }
-
-        // Rule Check
-        if (cliArgs.Url is not null
-            && settings.AppSettings.RuleMatching
-            && RuleMatch.CheckRulesets(cliArgs.Url, settings.Rulesets) is Ruleset matchingRuleset)
-        {
-            var selectedBrowser = settings.Browsers.FirstOrDefault(b => b.Id == matchingRuleset.BrowserId);
-            if (selectedBrowser is not null)
-            {
-                try
-                {
-                    UriLauncher.ResolveAutomatically(cliArgs.Url, selectedBrowser, matchingRuleset.AlternateLaunchId);
-                    ExitIfIdle();
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine(ex);
-                }
-            }
+            return;
         }
 
         if (cliArgs.IsRunAsMin && !runInBackground)
         {
-            ExitIfIdle();
             return;
         }
 
@@ -163,7 +146,58 @@ public partial class App : Microsoft.UI.Xaml.Application
             SetBackgroundMode(true);
         }
 
-        _selectorWindow!.Init(cliArgs);
+        _selectorWindow!.Init(cliArgs, unresolved);
+    }
+
+    private bool TryResolve(string url, IServiceProvider services, IQuickViewService quickViewService, Settings settings)
+    {
+        // Quick View
+        if (quickViewService.TryOpenIfModifierKeyActivated(url))
+        {
+            return true;
+        }
+
+        // Transient Default Browser
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(url)
+                && services.GetRequiredService<ITransientDefaultBrowserService>().GetActiveBrowser() is { } transientBrowser)
+            {
+                if (settings.AppSettings.RunInBackground)
+                {
+                    SetBackgroundMode(true);
+                }
+
+                UriLauncher.Default(url, transientBrowser);
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+        }
+
+        // Rule Check
+        if (url is not null
+            && settings.AppSettings.RuleMatching
+            && RuleMatch.CheckRulesets(url, settings.Rulesets) is Ruleset matchingRuleset)
+        {
+            var selectedBrowser = settings.Browsers.FirstOrDefault(b => b.Id == matchingRuleset.BrowserId);
+            if (selectedBrowser is not null)
+            {
+                try
+                {
+                    UriLauncher.ResolveAutomatically(url, selectedBrowser, matchingRuleset.AlternateLaunchId);
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(ex);
+                }
+            }
+        }
+
+        return false;
     }
 
     private static void EnsureSelectorWindow()
@@ -221,7 +255,7 @@ public partial class App : Microsoft.UI.Xaml.Application
 
     private void ExitIfIdle()
     {
-        if (IsExiting || trayService is not null || _selectorWindow is not null || _settingsWindow is not null)
+        if (!isLaunched || !pendingActivations.IsEmpty || IsExiting || trayService is not null || _selectorWindow is not null || _settingsWindow is not null)
         {
             return;
         }

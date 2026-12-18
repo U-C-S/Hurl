@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using Windows.ApplicationModel.DataTransfer;
 using WinRT;
@@ -71,9 +72,9 @@ public sealed partial class SelectorWindow : Window
         windowMessageMonitor.WindowMessageReceived += WindowMessageReceived;
     }
 
-    public void Init(CliArgs args)
+    public void Init(CliArgs args, IReadOnlyList<string> files)
     {
-        ViewModel.Url = args.Url;
+        ViewModel.SetTargets(args.Url, files);
 
         if (args.IsRunAsMin)
         {
@@ -127,6 +128,7 @@ public sealed partial class SelectorWindow : Window
         }
 
         isClosing = true;
+        ViewModel.ClearFiles();
         transientDefaultTimer.Stop();
         transientDefaultTimer.Tick -= TransientDefaultTimer_Tick;
         settingsService.SettingsChanged -= SettingsChanged;
@@ -181,6 +183,7 @@ public sealed partial class SelectorWindow : Window
     internal void MinimizeWindow()
     {
         isHiddenToTray = true;
+        ViewModel.ClearFiles();
         transientDefaultTimer.Stop();
         this.Minimize();
         this.Hide();
@@ -339,7 +342,7 @@ public sealed partial class SelectorWindow : Window
 
     private void QuickViewBtnClick(object sender, RoutedEventArgs e)
     {
-        if (quickViewService.TryOpen(ViewModel.Url))
+        if (ViewModel.CanEditTarget && quickViewService.TryOpen(ViewModel.Url))
         {
             DismissWindow();
         }
@@ -362,7 +365,7 @@ public sealed partial class SelectorWindow : Window
 
     private void CopyAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        if (IsTextBoxKeyAccelerator())
+        if (ViewModel.IsFileBatch || IsTextBoxKeyAccelerator())
         {
             return;
         }
@@ -371,9 +374,9 @@ public sealed partial class SelectorWindow : Window
         args.Handled = true;
     }
 
-    private async void EditUrlAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    private void EditUrlAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        if (IsTextBoxKeyAccelerator())
+        if (ViewModel.IsFileBatch || IsTextBoxKeyAccelerator())
         {
             return;
         }

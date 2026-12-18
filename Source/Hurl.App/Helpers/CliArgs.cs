@@ -30,6 +30,8 @@ public partial class CliArgs
     public string? SettingsPage { get; private set; }
     public string Url { get; set; } = string.Empty;
 
+    public IReadOnlyList<string> Files { get; private set; } = [];
+
     private CliArgs(ParseResult parseResult, bool isSecondInstance)
     {
         IsSecondInstance = isSecondInstance;
@@ -62,6 +64,12 @@ public partial class CliArgs
             return;
         }
 
+        if (IsLocalFile(values[0]))
+        {
+            Files = values.FindAll(IsLocalFile).ConvertAll(QuotePath);
+            return;
+        }
+
         AssignUrl(values[0]);
     }
 
@@ -74,8 +82,12 @@ public partial class CliArgs
             return;
         }
 
-        Url = value.Contains(' ') ? $"\"{value}\"" : value;
+        Url = QuotePath(value);
     }
+
+    internal static bool IsLocalFile(string value) => Path.IsPathFullyQualified(value) || File.Exists(value);
+
+    private static string QuotePath(string value) => value.Contains(' ') ? $"\"{value}\"" : value;
 
     private static void TrimExecutablePath(List<string> values)
     {
