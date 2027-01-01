@@ -3,6 +3,7 @@ publish
 solution-explorer
 _dump
 _publish
+_publish_arm64
 _bin
 *.exe
 temp

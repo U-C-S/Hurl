@@ -8,6 +8,21 @@
 
 #define AppDescription "Choose the browser on the click of a link"
 
+#ifndef Arch
+  #define Arch "x64"
+#endif
+#if Arch == "arm64"
+  #define Architectures "arm64"
+  #define InstallerName "Hurl_Installer_arm64"
+  #define NativeHostDir "..\target\aarch64-pc-windows-msvc\release"
+  #define PublishDir "..\_Publish_arm64"
+#else
+  #define Architectures "x64compatible"
+  #define InstallerName "Hurl_Installer"
+  #define NativeHostDir "..\target\release"
+  #define PublishDir "..\_Publish"
+#endif
+
 
 [Setup]
 AppId={{56C63D05-9D83-492A-ABDD-618FE36ACBFB}}
@@ -31,10 +46,10 @@ PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 
 OutputDir=.
-OutputBaseFilename=Hurl_Installer
+OutputBaseFilename={#InstallerName}
 
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#Architectures}
+ArchitecturesInstallIn64BitMode={#Architectures}
 Compression=lzma2
 SolidCompression=yes
 
@@ -50,8 +65,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "protocol"; Description: "{cm:CreateProtocol}"; GroupDescription: "{cm:OtherOptions}"; Flags: unchecked
 
 [Files]
-Source: "..\target\release\{#ExeNativeHost}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\_Publish\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#NativeHostDir}\{#ExeNativeHost}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\Extensions\*"; Excludes: "package-lock.json,node_modules"; DestDir: "{app}\Extensions"; Flags: ignoreversion recursesubdirs
 

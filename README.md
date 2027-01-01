@@ -43,6 +43,8 @@ Sometimes you might want to open a link in a browser of your choice, instead of 
 
 Download and install the latest version of [Hurl_Installer](https://github.com/U-C-S/Hurl/releases/latest)
 
+On a Windows PC with an Arm processor, use `Hurl_Installer_arm64.exe`.
+
 > [!TIP]
 > It is recommended to uninstall your current version before installing a new version.
 
