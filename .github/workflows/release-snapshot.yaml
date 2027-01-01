@@ -21,6 +21,11 @@ jobs:
           dotnet-version: 11.0.x
       - name: Build Hurl and its components
         run: .\build.ps1
+      - name: Build the Arm64 installer
+        id: arm64
+        continue-on-error: true
+        timeout-minutes: 15
+        run: .\build.ps1 -Arch arm64
       - name: Create GitHub snapshot release
         shell: pwsh
         run: |
@@ -28,11 +33,15 @@ jobs:
           $commitFull = '${{ github.sha }}'
           $commitShort = '${{ github.sha }}'.Substring(0, 7)
           $tag = "vSnapshot-$date-$commitShort"
-          gh release create $tag './Utils/Hurl_Installer.exe' --title "snapshot-$date-$commitShort" --prerelease --generate-notes --target $commitFull
+          $files = @('./Utils/Hurl_Installer.exe')
+          if ('${{ steps.arm64.outcome }}' -eq 'success') { $files += './Utils/Hurl_Installer_arm64.exe' }
+          gh release create $tag $files --title "snapshot-$date-$commitShort" --prerelease --generate-notes --target $commitFull
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: Hurl_Installer
-          path: ./Utils/Hurl_Installer.exe
+          path: |
+            ./Utils/Hurl_Installer.exe
+            ${{ steps.arm64.outcome == 'success' && './Utils/Hurl_Installer_arm64.exe' || '' }}
